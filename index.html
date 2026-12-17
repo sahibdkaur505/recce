@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RECCE: monsoon supply simulation around Baru Sahib</title>
+<meta name="claude:search" content="An interactive simulation of a regional emergency medical supply exchange around a hill hospital in Himachal Pradesh. Visitors close roads on a terrain map, choose a supply strategy and watch shortages, requests, transfers and credits play out hour by hour. Below the map, results from 1,800 simulated runs compare reactive procurement, stockpiling and a hybrid exchange. Similar to a logistics digital twin or disaster scenario explorer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#ffffff,#0f1b3d);--ink:light-dark(#121826,#e9edf7);--mute:light-dark(#566079,#9aa6c4);--line:light-dark(#dde2ee,#24325c);--band:#0b1f4b;--mag:light-dark(#d81b60,#ff4f8b);--A:light-dark(#e89a00,#d28e05);--B:light-dark(#257de0,#4c97ec);--C:light-dark(#d81b60,#ff4f8b);--D:light-dark(#6a4ce2,#9887ef);--ok:light-dark(#18864b,#3fbf7a);--warn:light-dark(#b86e00,#f0a43a);--bad:light-dark(#c62828,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--band);color:#fff;padding:28px 0 22px}
+header h1{font-size:clamp(28px,4vw,44px);font-weight:700;max-width:900px}
+header p{margin:10px 0 0;max-width:780px;color:#c9d3ee}
+.tag{display:inline-block;margin-top:14px;font-size:13px;background:#e0115f;color:#fff;padding:3px 10px;border-radius:4px}
+.bar{background:var(--band);padding:0 0 14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,button,input{font:inherit;font-size:16px}
+select{min-height:44px;border-radius:8px;border:1px solid #33467a;background:#13285e;color:#fff;padding:0 10px;max-width:100%}
+.seg{display:flex;border:1px solid #33467a;border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;border:0;background:#13285e;color:#c9d3ee;padding:0 14px;cursor:pointer;display:flex;align-items:center;gap:7px}
+.seg button i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.seg button[aria-pressed=true]{background:#fff;color:#0b1f4b;font-weight:700}
+.btn{min-height:44px;border-radius:8px;border:0;background:#e0115f;color:#fff;padding:0 18px;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid #33467a;color:#fff;font-weight:500}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}
+.time{display:flex;gap:12px;align-items:center;margin-top:12px;color:#c9d3ee;font-size:14px}
+.time input{flex:1;accent-color:#e0115f;min-height:30px}
+.time b{color:#fff;font-size:16px;min-width:150px}
+.demo{display:grid;align-items:start;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;padding:16px 0 8px}
+@media(max-width:900px){.demo{grid-template-columns:minmax(0,1fr)}}
+.map{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
+#svg{display:block;width:100%;height:auto}
+[hidden]{display:none!important}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);padding:10px 14px;border-top:1px solid var(--line)}
+.legend span{display:flex;align-items:center;gap:6px}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{font-size:17px;margin-bottom:8px}
+.sub{font-size:13px;color:var(--mute)}
+.feed{max-height:250px;overflow:auto;margin:0;padding:0;list-style:none;font-size:14px}
+.feed li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.feed time{color:var(--mute);font-size:13px}
+.feed em{font-style:normal;font-weight:700;font-size:12px;margin-right:6px}
+.k-close em{color:var(--bad)}.k-open em{color:var(--ok)}.k-match em{color:var(--mag)}.k-stockout em{color:var(--bad)}.k-request em{color:var(--warn)}.k-arrive em{color:var(--ok)}.k-order em,.k-stuck em{color:var(--mute)}
+.sku{display:grid;grid-template-columns:132px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.track{height:12px;background:light-dark(#eef1f7,#1a2a55);border-radius:6px;overflow:hidden}
+.fill{height:100%;border-radius:6px}
+.sku span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.cmp{display:grid;grid-template-columns:86px minmax(0,1fr) 54px;gap:6px 8px;align-items:center;font-size:14px}
+.cmp .lab{font-size:13px;color:var(--mute);grid-column:1/-1;margin-top:6px}
+.cmp .track{height:14px}
+.cmp span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ledger{display:grid;grid-template-columns:96px minmax(0,1fr) 56px;gap:4px 8px;font-size:13px;align-items:center}
+.lg{position:relative;height:10px}.lg::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--line)}
+.lg b{position:absolute;top:0;height:10px;border-radius:3px}
+section{padding:36px 0}
+section h2{font-size:clamp(24px,3vw,34px);max-width:900px}
+.lede{max-width:780px;color:var(--mute);margin:10px 0 20px}
+.mult{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:800px){.mult{grid-template-columns:minmax(0,1fr)}}
+.mult .card h3{font-size:15px;font-family:"Red Hat Text";font-weight:700}
+.row{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;align-items:center;margin:7px 0;font-size:14px}
+.row .track{height:22px;background:transparent;border-radius:0;display:flex;align-items:center;gap:6px;overflow:visible}
+.row .fill{height:22px;border-radius:0 4px 4px 0}
+.row small{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--panel);border-radius:12px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:700;font-size:13px;color:var(--mute)}
+td.best{color:var(--mag);font-weight:700}
+.inst{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}@media(max-width:900px){.inst{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.inst div{border:1px solid var(--line);border-radius:10px;padding:12px;border-top:5px solid var(--c)}.inst b{display:block;font-family:'Red Hat Display';font-size:19px}.inst span{font-size:14px;color:var(--mute)}.inst em{display:block;font-style:normal;font-weight:700;color:var(--c);margin-top:4px;font-size:14px}
+.find{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;margin:10px 0;align-items:baseline}.find b{font-family:'Red Hat Display';font-size:30px;color:var(--mag);line-height:1}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;counter-reset:s}
+@media(max-width:900px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps .card h3{font-size:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+ul.src{padding-left:18px;font-size:14px}ul.src li{margin:4px 0}
+.note{font-size:13px;color:var(--mute)}
+footer{background:var(--band);color:#c9d3ee;padding:22px 0;font-size:14px}
+.edge{cursor:pointer}
+.edge:hover .vis{stroke-width:6}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>What happens to medical supplies when a monsoon landslide cuts the roads around Baru Sahib?</h1>
+<p>A working prototype of the Reciprocal Emergency Capacity Exchange (RECCE), designed and built after four months on site at Akal Charitable Hospital and day trips to five neighbouring health facilities. Four of those five have agreed in principle to take part. Close a road, pick a strategy and watch shortages, requests, transfers and credits unfold hour by hour.</p>
+<span class="tag">Facility figures for the six sites visited come from fieldwork. Three unvisited sites, patient demand, delivery times, closures and costs are modelled.</span>
+</div></header>
+
+<div class="bar"><div class="wrap">
+<div class="controls">
+<select id="scen" aria-label="Disruption scenario"></select>
+<div class="seg" role="group" aria-label="Supply strategy">
+<button id="sA" data-s="A" aria-pressed="false"><i style="background:var(--A)"></i>Reactive</button>
+<button id="sB" data-s="B" aria-pressed="false"><i style="background:var(--B)"></i>Stockpile</button>
+<button id="sC" data-s="C" aria-pressed="true"><i style="background:var(--C)"></i>RECCE, full network</button>
+<button id="sD" data-s="D" aria-pressed="false"><i style="background:var(--D)"></i>RECCE, today's partners</button>
+</div>
+<button class="btn" id="play">Play</button>
+<select id="speed" aria-label="Playback speed"><option value="3">3 h per second</option><option value="6" selected>6 h per second</option><option value="12">12 h per second</option></select>
+<button class="btn ghost" id="redraw">New random draw</button>
+</div>
+<div class="controls" id="custom" style="margin-top:10px;color:#c9d3ee;font-size:14px" hidden>
+<span>Click roads on the map to close or reopen them.</span>
+<select id="dur" aria-label="Closure length"><option value="24">Closed 24 h</option><option value="48">Closed 48 h</option><option value="72" selected>Closed 72 h</option><option value="120">Closed 5 days</option><option value="168">Closed 7 days</option></select>
+<select id="surge" aria-label="Demand surge"><option value="1">Normal monsoon demand</option><option value="1.5">Demand surge x1.5</option><option value="2">Demand surge x2</option></select>
+</div>
+<div class="time"><b id="clock">Before closure</b><input id="scrub" type="range" min="0" max="10" value="0" aria-label="Simulation hour"><span id="tleft"></span></div>
+</div></div>
+
+<div class="wrap">
+<div class="demo">
+<div class="map">
+<svg id="svg" viewBox="0 0 1048 950" role="img" aria-label="Terrain map of the Baru Sahib catchment with facilities and road links">
+<image href="terrain.jpg" x="0" y="0" width="1048" height="950" id="terr"/>
+<rect width="1048" height="950" id="shade" fill="#070f26" opacity="0"/>
+<g id="gEdges"></g><g id="gNodes"></g><g id="gShips"></g>
+<text x="1030" y="935" text-anchor="end" font-size="17" fill="#3a3a3a" opacity=".8">Terrain: SRTM-derived elevation tiles · roads drawn as straight schematic links</text>
+</svg>
+<div class="legend">
+<span><svg width="16" height="16"><circle cx="8" cy="8" r="6" fill="#fff" stroke="#0b1f4b" stroke-width="3"/></svg>Facility (ring shows lowest days of cover)</span>
+<span><svg width="16" height="16"><rect x="2" y="2" width="12" height="12" fill="#0b1f4b"/></svg>Supplier</span>
+<span><svg width="16" height="16"><rect x="3" y="5" width="10" height="7" fill="#3a3a3a" stroke="#fff"/></svg>Supplier truck</span>
+<span><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="var(--C)" stroke="#fff" stroke-width="2"/></svg>RECCE transfer</span>
+<span><svg width="24" height="16"><line x1="2" y1="8" x2="22" y2="8" stroke="#c62828" stroke-width="4" stroke-dasharray="5 4"/></svg>Road closed</span>
+</div>
+</div>
+<div class="side">
+<div class="card"><h3 id="fname">Akal Charitable Hospital</h3><div class="sub" id="ftype"></div><div id="fskus"></div><div class="sub" style="margin-top:6px">Modelled stock through the disruption, in days of cover. Tap any facility on the map.</div></div>
+<div class="card"><h3>What is happening</h3><ul class="feed" id="feed"></ul></div>
+<div class="card" id="ledgerCard"><h3>Contribution credits</h3><div class="sub" style="margin-bottom:8px">Earned since the closure began, when a facility gives stock. Credits never decide who gets help.</div><div class="ledger" id="ledger"></div></div>
+<div class="card"><h3>This exact disruption, all four strategies</h3><div class="sub">Same roads, same patients, same random draw.</div><div class="cmp" id="cmp"></div></div>
+</div>
+</div>
+</div>
+
+<section id="fieldwork" style="background:var(--panel);border-block:1px solid var(--line)"><div class="wrap">
+<h2>Four of the five institutions approached agreed in principle to join</h2>
+<p class="lede">Four months based at Akal Charitable Hospital, with day trips to five neighbouring facilities to meet each director and discuss the exchange, their stock, procurement, deliveries and staffing. The beds, outpatient numbers, stock cover and vehicles on this page for these six facilities come from those visits.</p>
+<div class="steps" style="margin-bottom:22px">
+<div class="card"><h3>1. On site at Akal</h3><p class="sub">Four months at the anchor hospital in Baru Sahib, learning how supplies arrive and where they run short.</p></div>
+<div class="card"><h3>2. Facility visits</h3><p class="sub">Day trips to Rajgarh, Habban, Renuka ji, Nohradhar and Sangrah. A conversation with each director.</p></div>
+<div class="card"><h3>3. Facility data</h3><p class="sub">Beds, outpatients, stock cover, vehicles and supply lines collected at all six facilities.</p></div>
+<div class="card"><h3>4. Designing RECCE</h3><p class="sub">Allocation rules shaped by the findings: item-by-item matching, anti-venom first, minimal staff time.</p></div>
+<div class="card"><h3>5. Building the prototype</h3><p class="sub">This simulation engine, the 12 disruption scenarios and the interactive map.</p></div>
+</div>
+<div class="inst" id="inst"></div>
+<div class="two" style="margin-top:22px">
+<div>
+<h3 style="font-size:20px;margin-bottom:10px">What directors reported</h3>
+<div class="find"><b>5 of 5</b><span>stock IV fluids and oxytocin</span></div>
+<div class="find"><b>3 of 5</b><span>stock anti-snake venom. Nohradhar and Renuka ji do not, so their snakebite patients are referred to Akal; the model routes that demand there. Nothing substitutes for anti-venom, so RECCE matches requests item by item and ranks it first.</span></div>
+<div class="find"><b>5 of 5</b><span>report persistent staff shortages, linked to remoteness and limited access to medical education. Any exchange has to run on very little staff time: requests every six hours, one coordinator for the region.</span></div>
+</div>
+<div class="card" style="border-left:4px solid var(--D)">
+<h3>What Sangrah asked for, and what the model shows</h3>
+<p class="sub" style="font-size:15px;margin:6px 0 12px">Sangrah's director deferred until there is evidence that the exchange works. In simulation, with today's partners plus Sangrah:</p>
+<div id="sang"></div>
+<p class="note" style="margin-top:10px">Simulated figures, not a measurement at Sangrah. They are the evidence to take back to the director, alongside a proposal for a small controlled pilot.</p>
+</div>
+</div>
+<div class="card" style="margin-top:22px;border-left:4px solid var(--mag)">
+<h3>Next steps</h3>
+<ol class="sub" style="font-size:15px;margin:8px 0 0;padding-left:20px">
+<li><b>Take the evidence back to Sangrah</b> and propose a small controlled pilot with the four partners.</li>
+<li><b>Visit Kupvi, Chopal and Haripurdhar.</b> These remote eastern facilities were not part of the fieldwork, and in the model they carry most of the risk: under reactive procurement they meet only 89 to 93% of demand, against 98 to 100% at the facilities visited. Their figures here are estimates until they are visited.</li>
+<li><b>Record a full monsoon season</b> of actual stockouts and closures at partner facilities, to replace the modelled disruption behaviour.</li>
+</ol>
+</div>
+<p class="note" style="margin-top:14px">Agreement in principle is an expression of willingness, not a signed commitment. Patient demand, delivery times, closures and costs are modelled; figures for Kupvi, Chopal and Haripurdhar are estimates.</p>
+</div></section>
+
+<section><div class="wrap">
+<h2 id="hTitle">Across 1,800 simulated runs, the full exchange cuts the wait for resupply from 37 hours to 7</h2>
+<p class="lede" id="hLede"></p>
+<div class="mult" id="mult"></div>
+<p class="note">Bars start at zero. "RECCE full" is the proposed nine-facility network; "RECCE today" uses only Akal and the four facilities whose directors agreed in principle: Rajgarh, Habban, Renuka ji and Nohradhar. Stockpiling also does well on fill rate and cost in this model; the full exchange is fastest to recover, at a cost premium for transfers and coordination.</p>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+<h2>Single road closures are absorbed; losing alternatives and supplier delays are what hurt</h2>
+<p class="lede">Median hours to resupply and stockout hours per facility, by scenario. 50 runs per scenario and strategy; closure lengths drawn at random each run.</p>
+<div class="scroll"><table id="tbl"></table></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+<h2>How RECCE decides who gets what</h2>
+<p class="lede">Every six hours the exchange looks at every facility and supply line and runs the same five rules.</p>
+<div class="steps">
+<div class="card"><h3>1. Spot the gap</h3><p class="sub">A request opens when stock will run out before the next supplier delivery can arrive, by at least a day, or when a facility is already empty.</p></div>
+<div class="card"><h3>2. Rank by need</h3><p class="sub">Requests are ordered by clinical urgency (anti-snake venom and oxytocin first), how little stock is left, and how isolated the facility is.</p></div>
+<div class="card"><h3>3. Protect donors</h3><p class="sub">Only true surplus moves. A donor never drops below its own safety stock plus what it needs until its own resupply.</p></div>
+<div class="card"><h3>4. Check the road</h3><p class="sub">Donors must be reachable on currently open roads within ten hours, with a free vehicle at either end. Nearest feasible donor wins.</p></div>
+<div class="card"><h3>5. Record, never ration</h3><p class="sub">Credits are logged for the giver. Help never depends on a facility's balance, and small health centres get a priority bonus.</p></div>
+</div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap two">
+<div>
+<h2 style="font-size:26px">What is real</h2>
+<ul class="src">
+<li>Akal Charitable Hospital: about 450 outpatients a day, a 100 km catchment including all eight towns on the map, and the only nearby hospital treating snakebite with anti-venom. <a href="https://barusahib.org/our-programs/charitable-hospital/">Baru Sahib</a></li>
+<li>Town coordinates from public gazetteers, checked against SRTM elevation (Rajgarh models at 1,588 m against 1,555 m published; Renuka at 659 m against 672 m).</li>
+<li>Published road distances: Solan to Rajgarh about 40 km, Renuka to Nahan 38 km. Other links are straight-line distance times 1.8, the winding factor implied by the Solan to Rajgarh road.</li>
+<li>Closure context: a Rajgarh landslide blocked traffic for over 25 hours (<a href="https://www.tribuneindia.com/news/himachal/landslide-disrupts-traffic-for-over-25-hours-in-rajgarh">Tribune, Aug 2025</a>); 41 Sirmaur roads blocked in one day (<a href="https://www.tribuneindia.com/news/himachal/rains-batter-sirmaur-41-roads-blocked">Tribune, Aug 2025</a>); rocks still narrowing NH-907A a month later (<a href="https://www.tribuneindia.com/news/himachal/one-month-on-massive-rocks-still-block-highway-in-sirmaur">Tribune, Sep 2025</a>).</li>
+<li>Terrain: AWS Terrain Tiles (SRTM-derived), zoom 11.</li>
+<li>Fieldwork at six facilities (Akal, Rajgarh, Habban, Renuka ji, Nohradhar, Sangrah): beds, outpatients per day, days of stock cover and vehicles; participation decisions; which supplies each stocks (IV fluids and oxytocin at all five non-anchor facilities, anti-snake venom at three, not at Nohradhar or Renuka ji); staffing shortages reported by every director. Akal now has 200 beds.</li>
+</ul>
+</div>
+<div>
+<h2 style="font-size:26px">What is modelled</h2>
+<ul class="src">
+<li>Sizes, stock and vehicles at Haripurdhar, Kupvi and Chopal, estimated from the visited facilities. Their participation is hypothetical: they were not part of the fieldwork.</li>
+<li>Demand for five supply lines, scaled from outpatient load, with random daily variation and monsoon surges.</li>
+<li>Stock policy: weekly indents that suppliers fill at 50 to 100 percent, 36-hour supplier processing, one extra day for remote routes.</li>
+<li>Closure lengths: random, median 48 to 96 hours depending on scenario, with a long tail up to 9 days.</li>
+<li>Prices and costs in rupees are indicative, not quotes. Cost index is annual: routine logistics, disruption extras at 8 episodes a year, and carrying plus expiry of any buffer or reserve.</li>
+</ul>
+<p class="note">No number on this page is a measurement from Akal Hospital or any other facility. The full methods and assumptions note accompanies this prototype.</p>
+</div>
+</div></section>
+
+<footer><div class="wrap">RECCE prototype · Climate-Resilient Healthcare Logistics · simulation engine runs in your browser; every run on this page is reproducible from its random seed.</div></footer>
+
+<script src="engine.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const R = window.RECCE, D = window.RESULTS, $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const T = { z: 11, x0: 1462, y0: 837, c0: 11, r0: 243 };
+const px = lon => ((lon + 180) / 360 * 2 ** T.z - T.x0) * 256 - T.c0;
+const py = lat => { const r = lat * Math.PI / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** T.z - T.y0) * 256 - T.r0; };
+const POS = {}; R.NODES.forEach(n => POS[n.id] = [px(n.lon), py(n.lat)]);
+const LBL = { akal: [-14, 34, 'end'], rajgarh: [14, -12, 'start'], habban: [-14, -10, 'end'], nohradhar: [12, -14, 'start'], haripurdhar: [14, 26, 'start'], kupvi: [16, 6, 'start'], chopal: [14, -12, 'start'], sangrah: [-14, 22, 'end'], renuka: [14, 22, 'start'], solan: [0, 32, 'middle'], nahan: [-14, 22, 'end'] };
+const CTRL = { 'chopal-solan': [520, 40] };
+const bez = (x1, y1, c, x2, y2, p) => [(1 - p) ** 2 * x1 + 2 * (1 - p) * p * c[0] + p * p * x2, (1 - p) ** 2 * y1 + 2 * (1 - p) * p * c[1] + p * p * y2];
+const NAME = { akal: 'Akal Hospital, Baru Sahib' };
+const SNAME = { A: 'Reactive', B: 'Stockpile', C: 'RECCE full', D: 'RECCE today', E: 'Today + Sangrah' };
+const STAT = { agreed: ['Agreed in principle', '#18864b'], deferred: ['Deferred: wants evidence first', '#b86e00'], anchor: ['Anchor hospital', '#0b1f4b'] };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+let strat = 'C', scenIdx = 10, seed = 7, custom = new Set(), sim = null, fi = 0, playing = false, sel = 'akal', last = 0, acc = 0;
+
+// scenario list
+const opts = R.SCENARIOS.map((s, i) => `<option value="${i}">${esc(s.group)}: ${esc(s.name)}</option>`).join('') + '<option value="custom">Custom: close roads yourself</option>';
+$('scen').innerHTML = opts; $('scen').value = String(scenIdx);
+
+// draw edges
+const EDGE_EL = {};
+R.EDGES.forEach(e => {
+  const [x1, y1] = POS[e.a], [x2, y2] = POS[e.b];
+  const g = el('g', { class: 'edge', tabindex: 0, role: 'button', 'aria-label': e.label + ', ' + e.km + ' km' }, $('gEdges'));
+  const c = CTRL[e.id] || [(x1 + x2) / 2, (y1 + y2) / 2], d = `M${x1},${y1}Q${c[0]},${c[1]} ${x2},${y2}`;
+  el('path', { d, fill: 'none', stroke: 'transparent', 'stroke-width': 22 }, g);
+  el('path', { d, fill: 'none', stroke: '#ffffff', 'stroke-width': 7, 'stroke-linecap': 'round', opacity: .85 }, g);
+  const v = el('path', { d, fill: 'none', class: 'vis', stroke: '#2b3a55', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, g);
+  const [mx, my] = bez(x1, y1, c, x2, y2, .5);
+  if (CTRL[e.id]) { const lt = el('text', { x: mx, y: my - 12, 'text-anchor': 'middle', 'font-size': 17, fill: '#2b3a55', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke', 'font-style': 'italic' }, g); lt.textContent = 'via Theog and Shimla, 145 km'; }
+  const x = el('g', { transform: `translate(${mx},${my})`, opacity: 0 }, g);
+  el('circle', { r: 13, fill: '#c62828', stroke: '#fff', 'stroke-width': 2 }, x);
+  el('path', { d: 'M-5,-5L5,5M5,-5L-5,5', stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round' }, x);
+  const t = el('text', { x: 0, y: 30, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#c62828', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, x);
+  const title = el('title', {}, g); title.textContent = `${e.label}: ${e.km} km (${e.src})`;
+  EDGE_EL[e.id] = { v, x, t };
+  const toggle = () => { if ($('scen').value !== 'custom') { $('scen').value = 'custom'; custom = new Set(); } custom.has(e.id) ? custom.delete(e.id) : custom.add(e.id); rebuild(true); };
+  g.addEventListener('click', toggle); g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
+});
+// draw nodes
+const NODE_EL = {};
+R.NODES.forEach(n => {
+  const [x, y] = POS[n.id], g = el('g', { transform: `translate(${x},${y})`, style: 'cursor:pointer', tabindex: n.kind === 'sup' ? -1 : 0, role: 'button', 'aria-label': n.name }, $('gNodes'));
+  let ring = null, lab2 = null;
+  if (n.kind === 'sup') { el('rect', { x: -11, y: -11, width: 22, height: 22, fill: '#0b1f4b', stroke: '#fff', 'stroke-width': 3 }, g); }
+  else {
+    const r = n.kind === 'hub' ? 17 : 7 + Math.sqrt(n.opd) * 0.55;
+    ring = el('circle', { r: r + 5, fill: 'none', stroke: '#18864b', 'stroke-width': 6 }, g);
+    el('circle', { r, fill: n.kind === 'hub' ? '#0b1f4b' : '#ffffff', stroke: '#0b1f4b', 'stroke-width': 2.5 }, g);
+    if (n.kind === 'hub') { const t = el('text', { 'text-anchor': 'middle', y: 5, 'font-size': 14, 'font-weight': 700, fill: '#fff' }, g); t.textContent = 'A'; }
+  }
+  const [dx, dy, anc] = LBL[n.id];
+  const t = el('text', { x: dx, y: dy, 'text-anchor': anc, 'font-size': n.kind === 'hub' ? 26 : 22, 'font-weight': 700, fill: '#0b1f4b', stroke: '#fff', 'stroke-width': 5, 'paint-order': 'stroke', 'font-family': 'Red Hat Display, sans-serif' }, g);
+  t.textContent = NAME[n.id] || n.name;
+  if (n.kind !== 'sup') { lab2 = el('text', { x: dx, y: dy + 21, 'text-anchor': anc, 'font-size': 17, fill: '#333', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, g); }
+  else { const s2 = el('text', { x: dx, y: dy + 20, 'text-anchor': anc, 'font-size': 16, fill: '#333', stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, g); s2.textContent = 'supplier'; }
+  const fs = R.FIELD[n.id]; let gAll = g;
+  if (fs && STAT[fs.status]) { const st = el('text', { x: dx, y: dy + (n.kind === 'sup' ? 38 : 39), 'text-anchor': anc, 'font-size': 16, 'font-weight': 700, fill: STAT[fs.status][1], stroke: '#fff', 'stroke-width': 4, 'paint-order': 'stroke' }, g); st.textContent = STAT[fs.status][0]; }
+  NODE_EL[n.id] = { ring, lab2, g };
+  if (n.kind !== 'sup') { const pick = () => { sel = n.id; draw(); }; g.addEventListener('click', pick); g.addEventListener('keydown', ev => { if (ev.key === 'Enter') pick(); }); }
+});
+
+function scenario() {
+  const v = $('scen').value;
+  if (v !== 'custom') return R.SCENARIOS[+v];
+  const m = +$('surge').value;
+  return { id: 'custom', name: 'Custom', close: [...custom], med: +$('dur').value, surge: m > 1 ? { all: m } : null };
+}
+function rebuild(keepTime) {
+  const sc = scenario(); $('custom').hidden = $('scen').value !== 'custom';
+  const o = { trace: true }; if (sc.id === 'custom') o.dur = +$('dur').value;
+  sim = R.runAll(sc, seed + (sc.id === 'custom' ? 0 : scenIdx * 101), o);
+  sim.W0 = sim.inp.start;
+  $('scrub').max = sim[strat].frames.length - 1;
+  if (!keepTime) fi = 0; fi = Math.min(fi, sim[strat].frames.length - 1); $('scrub').value = fi;
+  compare(); draw();
+}
+const statusCol = d => d < 1 ? '#c62828' : d < 3 ? '#e08a00' : '#18864b';
+function fmtT(t) { const h = t - sim.W0; if (h < 0) return `${-h} h before closure`; const d = Math.floor(t / 24) - Math.floor(sim.W0 / 24) + 1; return `Day ${d}, ${String(t % 24).padStart(2, '0')}:00 · hour +${h}`; }
+function draw() {
+  const run = sim[strat], f = run.frames[fi]; if (!f) return;
+  $('clock').textContent = fmtT(f.t); $('tleft').textContent = '';
+  // edges
+  R.EDGES.forEach(e => { const E = EDGE_EL[e.id], open = f.open[e.id]; E.v.setAttribute('stroke', open ? '#2b3a55' : '#c62828'); E.v.setAttribute('stroke-dasharray', open ? '' : '9 7'); E.x.setAttribute('opacity', open ? 0 : 1);
+    if (!open) { const c = sim.inp.closures.find(c => c.edge === e.id); E.t.textContent = c ? `${c.end - f.t} h left` : 'closed'; } });
+  // nodes
+  R.FAC.forEach(n => { const covers = f.nodes[n.id], m = Math.min(...covers.filter(c => c != null)), E = NODE_EL[n.id]; E.ring.setAttribute('stroke', statusCol(m)); E.ring.setAttribute('stroke-width', n.id === sel ? 9 : 6);
+    E.g.setAttribute('opacity', strat === 'D' && !R.P.committed.includes(n.id) ? .5 : 1);
+    const worst = covers.indexOf(m); E.lab2.textContent = m <= 0 ? `out of ${R.SKUS[worst].lc}` : `lowest stock: ${m.toFixed(1)} days`; });
+  // ships
+  const gs = $('gShips'); gs.innerHTML = '';
+  f.ships.forEach(s => {
+    let x, y; if (s.leg) { const [x1, y1] = POS[s.leg.from], [x2, y2] = POS[s.leg.to], p = Math.max(0, Math.min(1, s.leg.p)); const id = R.EDGES.find(e => (e.a === s.leg.from && e.b === s.leg.to) || (e.b === s.leg.from && e.a === s.leg.to)).id; [x, y] = bez(x1, y1, CTRL[id] || [(x1 + x2) / 2, (y1 + y2) / 2], x2, y2, p); }
+    else if (s.stuck) { [x, y] = POS[s.at]; x += 18; y -= 18; } else return;
+    if (s.kind === 'transfer') el('circle', { cx: x, cy: y, r: 9, fill: 'var(--C)', stroke: '#fff', 'stroke-width': 3 }, gs);
+    else el('rect', { x: x - 10, y: y - 7, width: 20, height: 14, rx: 2, fill: s.stuck ? '#fff' : '#3a3a3a', stroke: s.stuck ? '#c62828' : '#fff', 'stroke-width': 2.5 }, gs);
+  });
+  // facility card
+  const n = R.NODES.find(x => x.id === sel), cv = f.nodes[sel];
+  $('fname').textContent = n.kind === 'hub' ? 'Akal Charitable Hospital, Baru Sahib' : n.name;
+  $('ftype').textContent = n.type + (n.field ? ` · Field data: ${n.beds} beds, ${n.opd} outpatients a day, ${n.cover} days stock cover, ${n.veh} vehicle${n.veh === 1 ? "" : "s"}` : ' · Simulated size and stock') + (R.REMOTE.includes(n.id) ? ' · remote' : '') + (R.FIELD[n.id] ? ' · Fieldwork: ' + R.FIELD[n.id].note : '') + (strat === 'D' && !R.P.committed.includes(n.id) ? ' · not in today\'s partner network' : '');
+  $('fskus').innerHTML = R.SKUS.map((s, i) => { if (cv[i] == null) return `<div class="sku"><span>${esc(s.name)}</span><span class="sub" style="grid-column:2/4;text-align:left">Not stocked: snakebite patients referred to Akal</span></div>`; const d = Math.max(0, cv[i]); return `<div class="sku"><span>${esc(s.name)}</span><div class="track"><div class="fill" style="width:${Math.min(100, d / 28 * 100)}%;background:${statusCol(d)}"></div></div><span>${d <= 0 ? 'Out' : d.toFixed(1) + ' d'}</span></div>`; }).join('');
+  // feed
+  const items = run.log.filter(l => l.t <= f.t && l.t >= sim.W0 - 6 && l.type !== 'order' || (l.type === 'order' && l.t <= f.t && l.t >= sim.W0 && /no partner|shortage/.test(l.text))).slice(-60).reverse();
+  const W = { close: 'Closure', open: 'Reopened', request: 'Low stock', match: 'Transfer', arrive: 'Arrived', stockout: 'Stockout', order: 'Rush order', stuck: 'Held' };
+  $('feed').innerHTML = items.length ? items.map(l => `<li class="k-${l.type}"><time>${l.t - sim.W0 >= 0 ? '+' + (l.t - sim.W0) + ' h' : (l.t - sim.W0) + ' h'}</time><span><em>${W[l.type]}</em>${esc(l.text)}</span></li>`).join('') : '<li><time></time><span class="sub">Press Play. Events appear here as they happen.</span></li>';
+  // ledger
+  $('ledgerCard').style.display = strat === 'C' || strat === 'D' ? '' : 'none';
+  if (strat === 'C' || strat === 'D') { const f0 = run.frames[0].credits, vals = R.FAC.filter(n => strat === 'C' || R.P.committed.includes(n.id)).map(n => [n, f.credits[n.id] - f0[n.id]]), mx = Math.max(1, ...vals.map(v => Math.abs(v[1])));
+    $('ledger').innerHTML = vals.map(([n, v]) => `<span>${esc(n.kind === 'hub' ? 'Akal' : n.name)}</span><div class="lg"><b style="${v >= 0 ? 'left:50%' : 'right:50%'};width:${Math.abs(v) / mx * 50}%;background:${v >= 0 ? 'var(--C)' : 'var(--mute)'}"></b></div><span style="text-align:right">${v > 0 ? '+' : ''}${v}</span>`).join(''); }
+  $('play').textContent = playing ? 'Pause' : (fi >= run.frames.length - 1 ? 'Replay' : 'Play');
+}
+function compare() {
+  const S = ['A', 'B', 'C', 'D'], m = S.map(s => { const r = sim[s]; return { s, res: r.delivery, out: r.outHours / 9, unmet: (1 - r.fill) * 100, xf: r.transfers }; });
+  const rows = [['Median hours to resupply', 'res', v => v.toFixed(0) + ' h'], ['Stockout hours per facility', 'out', v => v.toFixed(0) + ' h'], ['Demand unmet', 'unmet', v => v.toFixed(1) + '%']];
+  $('cmp').innerHTML = rows.map(([lab, k, fmt]) => { const mx = Math.max(0.001, ...m.map(x => x[k])); return `<div class="lab">${lab}</div>` + m.map(x => `<span>${SNAME[x.s]}</span><div class="track"><div class="fill" style="width:${x[k] / mx * 100}%;background:var(--${x.s})"></div></div><span>${fmt(x[k])}</span>`).join(''); }).join('') + `<div class="lab">RECCE made ${m[2].xf} transfers across the full network and ${m[3].xf} among today's partners in the 10-day window.</div>`;
+}
+function setStrat(s) { strat = s; ['A', 'B', 'C', 'D'].forEach(k => $('s' + k).setAttribute('aria-pressed', k === s)); $('scrub').max = sim[strat].frames.length - 1; draw(); }
+function tick(ts) {
+  if (!playing) return; const dt = last ? (ts - last) / 1000 : 0; last = ts; acc += dt * +$('speed').value;
+  while (acc >= 1) { acc -= 1; fi++; }
+  const n = sim[strat].frames.length - 1; if (fi >= n) { fi = n; playing = false; }
+  $('scrub').value = fi; draw(); if (playing) requestAnimationFrame(tick);
+}
+$('play').addEventListener('click', () => { if (playing) { playing = false; draw(); return; } if (fi >= sim[strat].frames.length - 1) fi = 0; playing = true; last = 0; acc = 0; requestAnimationFrame(tick); });
+$('scrub').addEventListener('input', e => { fi = +e.target.value; draw(); });
+['A', 'B', 'C', 'D'].forEach(k => $('s' + k).addEventListener('click', () => setStrat(k)));
+$('scen').addEventListener('change', e => { if (e.target.value !== 'custom') scenIdx = +e.target.value; else if (!custom.size) custom = new Set(['solan-rajgarh']); playing = false; rebuild(false); });
+$('dur').addEventListener('change', () => rebuild(true)); $('surge').addEventListener('change', () => rebuild(true));
+$('redraw').addEventListener('click', () => { seed += 1; rebuild(true); });
+const mq = matchMedia('(prefers-color-scheme: dark)');
+const themeShade = () => { const t = document.documentElement.dataset.theme; const dark = t === 'dark' || (t !== 'light' && mq.matches); $('shade').setAttribute('opacity', dark ? .28 : 0); };
+themeShade(); mq.addEventListener('change', themeShade); new MutationObserver(themeShade).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// results section
+const O = D.overall, S3 = ['A', 'B', 'C', 'D'];
+$('hTitle').textContent = `Across 1,800 simulated runs, the full exchange cuts the wait for resupply from ${O.A.resupply} hours to ${O.C.resupply}`;
+$('hLede').textContent = `Twelve monsoon disruption scenarios, ${D.reps} runs each, three strategies (plus 1,200 runs of the partner-only networks), nine facilities and five supply lines. Each run replays the same patients and road closures under every strategy, so the differences come from the strategy alone.`;
+const panels = [['Median hours from shortage signal to resupply', 'resupply', v => v.toFixed(0) + ' h'], ['Average length of a stockout', 'stockout', v => v.toFixed(0) + ' h'], ['Stockout hours per facility, per 10 days', 'outPerFac', v => v.toFixed(0) + ' h'], ['Demand that went unmet', 'unmet', v => v.toFixed(1) + '%'], ['Remote facilities\' fill gap vs the rest', 'equity', v => (v > 0 ? '+' : '') + v.toFixed(1) + ' pp'], ['Annual operating cost (index, reactive = 100)', 'costIndex', v => v.toFixed(0)]];
+$('mult').innerHTML = panels.map(([t, k, fmt]) => { const mx = Math.max(...S3.map(s => Math.abs(O[s][k]))); return `<div class="card"><h3>${t}</h3>${S3.map(s => `<div class="row"><span>${SNAME[s]}</span><div class="track"><div class="fill" style="width:${Math.max(0.5, Math.max(0, O[s][k]) / mx * 80)}%;background:var(--${s})"></div><small${s === 'C' ? ' style="font-weight:700"' : ''}>${fmt(O[s][k])}</small></div></div>`).join('')}</div>`; }).join('');
+const best = (x, k) => S3.reduce((a, s) => x[s][k] < x[a][k] ? s : a, 'A');
+$('tbl').innerHTML = `<thead><tr><th>Scenario</th><th>Resupply, reactive</th><th>Stockpile</th><th>Hybrid</th><th>Stockout h per facility, reactive</th><th>Stockpile</th><th>Hybrid</th></tr></thead><tbody>` +
+  [{ name: 'Reference: normal monsoon fortnight, no closures', ...D.baseline }].concat(D.scen).map(x => { const b1 = best(x, 'resupply'), b2 = best(x, 'outPerFac'); return `<tr><td>${esc(x.name)}</td>${S3.map(s => `<td class="${s === b1 ? 'best' : ''}">${x[s].resupply.toFixed(0)} h</td>`).join('')}${S3.map(s => `<td class="${s === b2 ? 'best' : ''}">${x[s].outPerFac.toFixed(0)} h</td>`).join('')}</tr>`; }).join('') + '</tbody>';
+
+const INST = [['Rajgarh', 'Civil hospital · 110 beds', 'agreed'], ['Habban', 'Primary health centre · 50 beds', 'agreed'], ['Renuka ji', 'Community health centre · 20 beds', 'agreed'], ['Nohradhar', 'Community health centre · 60 beds', 'agreed'], ['Sangrah', 'Community health centre · 50 beds', 'deferred']];
+$('inst').innerHTML = INST.map(([n, r, st]) => `<div style="--c:${st === 'agreed' ? 'var(--ok)' : 'var(--warn)'}"><b>${n}</b><span>${r}</span><em>${st === 'agreed' ? 'Agreed in principle' : 'Deferred, wants evidence'}</em></div>`).join('');
+const Dn = O.D.perFac.sangrah, En = O.E.perFac.sangrah;
+$('sang').innerHTML = [['Sangrah outside the exchange', 100 - Dn, 'var(--mute)'], ['Sangrah inside the exchange', 100 - En, 'var(--D)']].map(([l, v, c]) => `<div class="row" style="grid-template-columns:200px minmax(0,1fr)"><span>${l}</span><div class="track"><div class="fill" style="width:${v / (100 - Dn) * 70}%;background:${c}"></div><small>${v.toFixed(1)}% of demand unmet</small></div></div>`).join('') + `<p class="sub" style="margin-top:8px">Partners' median wait for resupply: ${O.D.resupply} h today, ${O.E.resupply} h with Sangrah, against ${O.A.resupply} h with reactive procurement.</p>`;
+
+rebuild(false);
+}
+</script>
+</body>
+</html>
